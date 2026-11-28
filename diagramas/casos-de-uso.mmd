@@ -1,0 +1,11 @@
+flowchart LR
+  Aluno[Aluno] --- Autenticar((Autenticar-se))
+  Aluno --- ConsultarDisciplinas((Consultar disciplinas))
+  Aluno --- SolicitarMatricula((Solicitar matrícula))
+  Aluno --- CancelarMatricula((Cancelar matrícula))
+  Professor[Professor] --- Autenticar
+  Professor --- ConsultarAlunos((Consultar alunos por disciplina))
+  Secretaria[Secretaria] --- Autenticar
+  Secretaria --- ManterCurriculo((Manter currículo e cadastros))
+  Secretaria --- EncerrarPeriodo((Encerrar período))
+  SolicitarMatricula -. após inscrição .-> Cobranca((Notificar cobranças))

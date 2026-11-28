@@ -1,0 +1,32 @@
+classDiagram
+  class Usuario {
+    +id
+    +perfil
+  }
+  class Aluno
+  class Professor
+  class Secretaria
+  class Curso {
+    +nome
+    +creditos
+    +disciplinas
+  }
+  class Disciplina {
+    +nome
+    +professor
+    +alunos
+  }
+  class Matricula {
+    +aluno
+    +disciplina
+    +opcao
+    +semestre
+    +situacao
+  }
+  Usuario <|-- Aluno
+  Usuario <|-- Professor
+  Usuario <|-- Secretaria
+  Curso "1" o-- "*" Disciplina
+  Professor "1" --> "*" Disciplina
+  Aluno "1" --> "*" Matricula
+  Disciplina "1" --> "0..60" Matricula
