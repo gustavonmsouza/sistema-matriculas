@@ -8,4 +8,5 @@ flowchart LR
   Secretaria[Secretaria] --- Autenticar
   Secretaria --- ManterCurriculo((Manter currículo e cadastros))
   Secretaria --- EncerrarPeriodo((Encerrar período))
-  SolicitarMatricula -. após inscrição .-> Cobranca((Notificar cobranças))
+  Secretaria --- ManterPeriodo((Abrir período de matrícula))
+  SolicitarMatricula -. registra evento na outbox .-> Cobranca((Notificar cobranças))

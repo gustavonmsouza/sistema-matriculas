@@ -1,32 +1,71 @@
 classDiagram
   class Usuario {
-    +id
-    +perfil
+    +id UUID
+    +nome String
+    +email String
+    +perfil Papel
   }
-  class Aluno
-  class Professor
+  class Aluno {
+    +cursoId UUID
+  }
+  class Professor {
+    +departamento String
+  }
   class Secretaria
   class Curso {
-    +nome
-    +creditos
-    +disciplinas
+    +id UUID
+    +nome String
+    +creditos Integer
+  }
+  class Curriculo {
+    +id UUID
+    +cursoId UUID
+    +semestre String
   }
   class Disciplina {
-    +nome
-    +professor
-    +alunos
+    +id UUID
+    +codigo String
+    +nome String
+    +creditos Integer
+    +semestre String
+    +status String
+  }
+  class PeriodoMatricula {
+    +id UUID
+    +semestre String
+    +inicio DateTime
+    +fim DateTime
+    +ativo Boolean
+    +estaAberto()
   }
   class Matricula {
-    +aluno
-    +disciplina
-    +opcao
-    +semestre
-    +situacao
+    +id UUID
+    +alunoId UUID
+    +disciplinaId UUID
+    +tipoOpcao TipoOpcao
+    +semestre String
+    +situacao Situacao
+    +criadaEm DateTime
+  }
+  class ItemCurriculo {
+    +curriculoId UUID
+    +disciplinaId UUID
+    +obrigatoria Boolean
+  }
+  class EventoCobranca {
+    +id Integer
+    +matriculaId UUID
+    +payload JSON
+    +status String
   }
   Usuario <|-- Aluno
   Usuario <|-- Professor
   Usuario <|-- Secretaria
-  Curso "1" o-- "*" Disciplina
-  Professor "1" --> "*" Disciplina
+  Curso "1" --> "*" Aluno : matricula
+  Curso "1" --> "*" Curriculo
+  Curriculo "1" *-- "*" ItemCurriculo
+  ItemCurriculo "*" --> "1" Disciplina
+  Professor "1" --> "*" Disciplina : ministra
   Aluno "1" --> "*" Matricula
   Disciplina "1" --> "0..60" Matricula
+  Matricula "1" --> "0..1" EventoCobranca : gera

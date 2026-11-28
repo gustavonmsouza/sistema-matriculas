@@ -1,0 +1,12 @@
+flowchart TB
+  Navegador["Navegador<br/>HTML + Bootstrap"] --> Paginas["Módulos de página<br/>eventos e apresentação"]
+  Paginas --> Modelos["Modelos<br/>Aluno · Professor · Curso<br/>Currículo · Disciplina · Matrícula · Período"]
+  Paginas --> Servicos["Serviços<br/>Autenticação · Matrícula · Secretaria"]
+  Servicos --> Auth["Supabase Auth"]
+  Servicos --> API["Supabase JS / PostgREST"]
+  Servicos --> RPC["RPC transacionais"]
+  API --> RLS["PostgreSQL + RLS"]
+  RPC --> RLS
+  RLS --> Entidades["perfis · cursos · disciplinas<br/>currículos · períodos · matrículas"]
+  RPC --> Outbox["outbox_cobrancas"]
+  Outbox -. "consumidor externo a configurar" .-> Cobranca["Sistema de cobranças"]
