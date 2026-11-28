@@ -21,4 +21,7 @@ export class ServicoMatricula {
     const { error } = await exigirSupabase().rpc('cancelar_matricula', { p_matricula_id: matriculaId });
     if (error) throw error;
   }
+  async confirmarMatricula(semestre) {
+    const { error }=await exigirSupabase().rpc('confirmar_matricula',{p_semestre:semestre});if(error)throw error;
+  }
 }

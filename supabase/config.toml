@@ -1,0 +1,2 @@
+[functions.processar-cobrancas]
+verify_jwt = false
