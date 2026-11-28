@@ -117,6 +117,7 @@ Os diagramas versionados estão em [`diagramas/`](diagramas/). As versões anter
 npm install
 cp .env.example .env.local
 # Edite .env.local com os valores públicos do seu projeto Supabase.
+npm run check:config
 npm run dev
 ```
 
@@ -126,14 +127,7 @@ Abra o endereço local indicado pelo Vite. Para gerar a versão estática, use `
 
 1. Preencha `VITE_SUPABASE_URL` e `VITE_SUPABASE_ANON_KEY` em `.env.local`. Use a chave anon/publishable; nunca coloque `service_role` em variáveis `VITE_`.
 2. Para um projeto vazio, execute [`supabase/schema.sql`](supabase/schema.sql) pelo SQL Editor. Se já executou a versão anterior do schema, execute a migração [`supabase/migrations/202611280001_pendencias_laboratorio.sql`](supabase/migrations/202611280001_pendencias_laboratorio.sql) uma única vez.
-3. Crie a primeira conta da secretaria em **Supabase → Authentication → Users**. Depois associe o mesmo UUID ao perfil. No SQL Editor, substitua o e-mail:
-
-   ```sql
-   insert into public.perfis (id, nome, email, papel)
-   select id, 'Secretaria', email, 'secretaria'::public.papel_usuario
-   from auth.users
-   where email = 'secretaria@universidade.edu';
-   ```
+3. Crie a primeira conta da secretaria em **Supabase → Authentication → Users**. Depois, execute [`supabase/bootstrap-secretaria.sql`](supabase/bootstrap-secretaria.sql) no SQL Editor após substituir o e-mail de exemplo.
 
 4. Entre como secretaria, cadastre ao menos um curso e as disciplinas; depois monte o currículo e abra o período. Contas de alunos e professores são criadas pela tela da secretaria; ela define a senha inicial.
 5. Publique as funções administrativas e de cobrança:
@@ -177,6 +171,8 @@ O endpoint externo deve aceitar `POST` JSON e autenticação Bearer. Cada corpo 
 ## Deploy
 
 O front-end pode ser publicado em Vercel, Netlify ou hospedagem estática: configure `VITE_SUPABASE_URL` e `VITE_SUPABASE_ANON_KEY` no ambiente de build, execute `npm run build` e publique `dist/`. As Edge Functions e secrets continuam no Supabase. Ainda não há uma implantação pública deste protótipo.
+
+O GitHub Actions executa `npm ci` e `npm run build` em pushes para `main` e pull requests. O build não precisa de credenciais Supabase; para executar localmente o check de configuração, rode `npm run check:config` depois de preencher `.env.local`.
 
 ## Estrutura de pastas
 
