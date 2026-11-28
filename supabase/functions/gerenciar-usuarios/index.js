@@ -5,7 +5,7 @@ const cors = {
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
 };
-const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { ...cors, 'Content-Type': 'application/json' } });
+const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { ...cors, 'Content-Type': 'application/json' } });
 
 Deno.serve(async (request) => {
   if (request.method === 'OPTIONS') return new Response('ok', { headers: cors });
@@ -32,7 +32,7 @@ Deno.serve(async (request) => {
       if (!['aluno', 'professor'].includes(p.papel) || !p.nome?.trim() || !p.email?.trim()) return json({ error: 'Informe nome, e-mail e perfil de aluno ou professor.' }, 400);
       if (p.papel === 'aluno' && !p.curso_id) return json({ error: 'Alunos precisam estar associados a um curso.' }, 400);
       if (!p.id && (typeof p.senha !== 'string' || p.senha.length < 8)) return json({ error: 'A senha inicial deve ter pelo menos oito caracteres.' }, 400);
-      let id = p.id as string | undefined;
+      let id = p.id;
       let email = p.email.trim();
       if (id) {
         const { data: existing } = await admin.from('perfis').select('papel,email').eq('id', id).single();
