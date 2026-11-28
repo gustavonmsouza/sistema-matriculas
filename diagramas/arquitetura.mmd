@@ -1,12 +1,16 @@
 flowchart TB
   Navegador["Navegador<br/>HTML + Bootstrap"] --> Paginas["Módulos de página<br/>eventos e apresentação"]
-  Paginas --> Modelos["Modelos<br/>Aluno · Professor · Curso<br/>Currículo · Disciplina · Matrícula · Período"]
+  Paginas --> Modelos["Modelos<br/>Aluno · Professor · Curso · Currículo<br/>Disciplina · Matrícula · Confirmação · Evento"]
   Paginas --> Servicos["Serviços<br/>Autenticação · Matrícula · Secretaria"]
   Servicos --> Auth["Supabase Auth"]
   Servicos --> API["Supabase JS / PostgREST"]
   Servicos --> RPC["RPC transacionais"]
+  Servicos --> Admin["Edge Function<br/>administração de contas"]
+  Admin --> Auth
+  Admin --> RLS
   API --> RLS["PostgreSQL + RLS"]
   RPC --> RLS
-  RLS --> Entidades["perfis · cursos · disciplinas<br/>currículos · períodos · matrículas"]
-  RPC --> Outbox["outbox_cobrancas"]
-  Outbox -. "consumidor externo a configurar" .-> Cobranca["Sistema de cobranças"]
+  RLS --> Entidades["perfis · cursos · disciplinas<br/>currículos · períodos · matrículas · confirmações"]
+  RPC --> Outbox["outbox_cobrancas<br/>matrícula e cancelamento"]
+  Worker["Edge Function agendada<br/>processamento idempotente"] --> Outbox
+  Worker --> Cobranca["Sistema de cobranças<br/>HTTP configurável"]

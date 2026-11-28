@@ -1,64 +1,227 @@
 # Sistema de Matrículas
 
-Aplicação acadêmica para organizar o currículo semestral, matrículas de alunos e consulta de turmas por professores. A interface usa HTML, CSS, JavaScript em módulos e Bootstrap; autenticação e persistência usam Supabase Auth e PostgreSQL.
+Aplicação web acadêmica para organizar currículos semestrais, inscrições dos alunos e consulta de turmas. O projeto nasceu como protótipo do Laboratório 03 de Desenvolvimento de Interfaces Web e está em desenvolvimento.
 
-## Perfis e funcionalidades
+## Índice
 
-- **Secretaria:** cadastra disciplinas, atribui professor, abre o período de matrícula, monta o currículo do curso e encerra o semestre.
-- **Aluno:** consulta disciplinas disponíveis, inscreve-se em até quatro opções obrigatórias e duas alternativas, e cancela inscrições enquanto o período estiver aberto.
-- **Professor:** consulta as disciplinas atribuídas e os alunos com matrícula ativa.
-- **Sistema:** aplica o limite de 60 alunos por disciplina, registra eventos de matrícula na fila `outbox_cobrancas` e cancela disciplinas com menos de três matrículas ativas ao encerrar o semestre.
+- [Status](#status-do-projeto)
+- [Links úteis](#links-úteis)
+- [Sobre o projeto](#sobre-o-projeto)
+- [Funcionalidades](#funcionalidades-principais)
+- [Histórias de usuário](#histórias-de-usuário)
+- [Tecnologias](#tecnologias-utilizadas)
+- [Arquitetura](#arquitetura)
+- [Instalação e execução](#instalação-e-execução)
+- [Configuração do Supabase](#configuração-do-supabase)
+- [Integração com cobranças](#integração-com-cobranças)
+- [Deploy](#deploy)
+- [Estrutura de pastas](#estrutura-de-pastas)
+- [Demonstração e validação](#demonstração-e-validação)
+- [Documentação utilizada](#documentação-utilizada)
+- [Autores, contribuição e licença](#autores-contribuição-e-licença)
 
-O Supabase é necessário para login e uso das telas. Não há modo de demonstração com dados falsos.
+## Status do projeto
 
-## Requisitos
+Protótipo funcional em código. A execução com dados reais depende de configurar um projeto Supabase, aplicar o schema ou a migração e cadastrar a conta inicial da secretaria. O envio externo de cobranças depende do endpoint e das credenciais do sistema da universidade. Não há URL de demonstração pública ou capturas de tela incluídas ainda.
 
-- Node.js 20.19+ ou 22.12+.
-- Projeto Supabase com Auth habilitado.
-- Usuários criados em Supabase Auth e perfis correspondentes cadastrados em `public.perfis`.
+## Links úteis
 
-## Configuração
+- Código-fonte: [repositório do Sistema de Matrículas](https://github.com/gustavonmsouza/sistema-matriculas)
+- Modelo de arquitetura: [`diagramas/arquitetura.mmd`](diagramas/arquitetura.mmd)
+- Modelo de classes: [`diagramas/diagrama-de-classes.mmd`](diagramas/diagrama-de-classes.mmd)
+- Casos de uso: [`diagramas/casos-de-uso.mmd`](diagramas/casos-de-uso.mmd)
+- Banco e políticas: [`supabase/schema.sql`](supabase/schema.sql)
 
-1. Instale as dependências com `npm install`.
-2. Copie `.env.example` para `.env.local` e preencha `VITE_SUPABASE_URL` e `VITE_SUPABASE_ANON_KEY` usando as configurações do seu projeto Supabase. Use somente a chave pública `anon`/publishable no navegador; nunca use `service_role`.
-3. No SQL Editor do Supabase, execute [`supabase/schema.sql`](supabase/schema.sql). O script cria as tabelas, políticas RLS e funções transacionais que aplicam as regras.
-4. No Supabase Auth, crie usuários para os perfis. Em seguida, insira em `public.perfis` o mesmo UUID do Auth, nome, papel (`aluno`, `professor` ou `secretaria`) e, para alunos, o curso. Cadastre ao menos um curso antes de perfis de aluno.
-5. Cadastre disciplinas no painel da secretaria. Crie currículos associando disciplinas ao curso e semestre; abra o período de matrícula com datas futuras/válidas.
-6. Inicie com `npm run dev` e abra o endereço local informado pelo Vite.
+## Sobre o projeto
 
-## Regras de matrícula
+A secretaria prepara o currículo de cada curso e semestre, mantém as disciplinas e atribui professores. Durante o período de matrícula, cada aluno escolhe quatro disciplinas obrigatórias e duas optativas previstas no seu currículo. O sistema impede inscrições acima de 60 alunos por disciplina. No encerramento, disciplinas com menos de três inscrições ativas são canceladas. Professores consultam as listas de alunos das disciplinas que ministram.
 
-O RPC `solicitar_matricula` valida o papel, o período ativo e suas datas, o semestre e o status da disciplina, até quatro opções obrigatórias, até duas alternativas e seis opções no total. Também bloqueia a 61ª matrícula. O bloqueio transacional por aluno e por disciplina evita que solicitações simultâneas ultrapassem limites. A matrícula e o evento de cobrança são gravados na mesma transação, na tabela outbox. Para enviar eventos a um sistema de cobranças real, configure uma Edge Function ou consumidor confiável para processar a outbox; o projeto não possui credenciais nem endpoint externo de cobrança.
+O projeto atende a uma atividade acadêmica e serve como protótipo para demonstrar os fluxos de matrícula e a persistência relacional com autenticação por perfil.
 
-O cancelamento é permitido somente ao próprio aluno, durante o período aberto. A secretaria pode encerrar um semestre; disciplinas com zero a duas matrículas ativas ficam canceladas e as demais são marcadas como mantidas.
+## Funcionalidades principais
+
+- Login e controle de acesso por perfil usando Supabase Auth.
+- Secretaria: cadastro, edição e remoção de cursos e disciplinas; criação e manutenção de contas de aluno e professor; atribuição de professor; período de matrícula; currículo com componentes obrigatórios e optativos; encerramento de semestre.
+- Aluno: consulta apenas das disciplinas do seu currículo, seleção de quatro obrigatórias e duas optativas, confirmação da matrícula e cancelamento durante o período aberto.
+- Professor: consulta de alunos com inscrições ativas nas próprias disciplinas.
+- PostgreSQL aplica as regras de matrícula em transações, com Row Level Security (RLS).
+- Cada matrícula e cancelamento cria um evento de cobrança na outbox. Uma Edge Function envia os eventos ao endpoint configurado e permite reprocessar falhas.
+
+## Histórias de usuário
+
+- Como **secretaria**, quero cadastrar cursos e disciplinas para preparar a oferta de cada semestre.
+- Como **secretaria**, quero manter os dados de alunos e professores para administrar o acesso ao sistema.
+- Como **secretaria**, quero montar e editar o currículo do curso, classificando disciplinas como obrigatórias ou optativas.
+- Como **secretaria**, quero abrir um período de matrícula com datas definidas para controlar quando os alunos podem se inscrever ou cancelar.
+- Como **aluno**, quero ver somente as disciplinas do currículo do meu curso para montar uma matrícula válida.
+- Como **aluno**, quero escolher quatro disciplinas obrigatórias e duas optativas e confirmar a matrícula do semestre.
+- Como **aluno**, quero cancelar uma inscrição dentro do período para poder ajustar minhas escolhas.
+- Como **professor**, quero consultar os alunos inscritos nas disciplinas atribuídas a mim.
+- Como **sistema**, quero impedir a 61ª inscrição em uma disciplina e cancelar no encerramento as disciplinas com menos de três alunos.
+- Como **sistema de cobranças**, quero receber eventos de matrícula e cancelamento com a identificação do aluno, disciplina, semestre e créditos.
+
+## Tecnologias utilizadas
+
+### Front-end
+
+- HTML5 e CSS3.
+- JavaScript ES modules.
+- Bootstrap 5.3.
+- Vite para servidor local e build estático.
+- `@supabase/supabase-js` 2.119.2+ para Auth e acesso ao banco.
+
+### Banco e serviços
+
+- PostgreSQL hospedado no Supabase.
+- Supabase Auth para autenticação por e-mail e senha.
+- Row Level Security, funções RPC transacionais e Supabase Edge Functions (Deno).
+- O sistema de cobrança é integrado por HTTP, por meio da Edge Function e de um endpoint configurado pela instituição.
+
+### Infraestrutura
+
+- Repositório GitHub.
+- O front-end pode ser publicado como site estático. Edge Functions são implantadas no Supabase.
+- Não usa containerização ou aplicação mobile.
 
 ## Arquitetura
 
-O navegador executa páginas e módulos JavaScript. Os módulos de página validam o fluxo da interface e chamam serviços. Os serviços chamam Supabase Auth, consultas PostgREST e RPCs. Regras que exigem concorrência consistente são aplicadas no PostgreSQL em transações. RLS restringe operações por perfil. O evento de cobrança é armazenado na outbox para integração assíncrona.
+O navegador contém páginas por perfil, módulos de inicialização e serviços de aplicação. Os serviços chamam Supabase Auth para login e PostgREST/RPC para dados. As regras que envolvem concorrência, limites e estado da matrícula são aplicadas no PostgreSQL em transações; RLS limita a leitura conforme o papel. O cadastro administrativo usa uma Edge Function porque criação de contas Auth exige `service_role`, que nunca é exposta no navegador. A cobrança usa uma outbox para gravar o evento na mesma transação da matrícula e uma Edge Function autenticada para entrega com chave de idempotência.
 
-- [Modelo de arquitetura](diagramas/arquitetura.mmd)
-- [Casos de uso](diagramas/casos-de-uso.mmd)
-- [Diagrama de classes](diagramas/diagrama-de-classes.mmd)
-- [Schema PostgreSQL, RLS e RPCs](supabase/schema.sql)
-
-Atualize os diagramas quando a implementação ou o feedback da aula alterar entidades, permissões ou fluxos. Os campos de cadastro que o enunciado não detalha (por exemplo, código da disciplina e semestre) foram definidos pelo grupo para permitir identificação e persistência.
-
-## Estrutura
-
-```text
-paginas/                 Telas por perfil
-codigo/js/modelos/        Entidades de domínio
-codigo/js/servicos/       Autenticação, matrícula e disciplinas
-codigo/js/paginas/        Inicialização e eventos de cada tela
-codigo/js/configuracao/   Cliente Supabase
-supabase/schema.sql       Estrutura, políticas e regras no banco
-diagramas/               Arquitetura, casos de uso e classes
+```mermaid
+flowchart LR
+  Paginas[HTML e módulos de página] --> Servicos[Serviços JavaScript]
+  Servicos --> Auth[Supabase Auth]
+  Servicos --> RPC[RPC e PostgREST]
+  RPC --> DB[(PostgreSQL com RLS)]
+  Servicos --> Admin[Edge Function de usuários]
+  Admin --> Auth
+  Admin --> DB
+  DB --> Outbox[Outbox de cobranças]
+  Worker[Edge Function processadora] --> Outbox
+  Worker --> Cobranca[Sistema de cobranças]
 ```
 
-## Limites da integração de cobrança
+Os diagramas versionados estão em [`diagramas/`](diagramas/). As versões anteriores permanecem no histórico Git. Revise-os com o feedback recebido em aula antes da apresentação final.
 
-A tabela `outbox_cobrancas` recebe o evento atomicamente com a matrícula. Ela permite entrega confiável, mas o envio ao sistema de cobranças externo requer endpoint/credenciais e um consumidor autenticado, que não foram fornecidos. Marque cada evento como `enviado` ou `erro` ao processá-lo.
+## Instalação e execução
 
-## Autoria
+### Pré-requisitos
+
+- Node.js 20.19+ ou 22.12+ e npm.
+- Projeto Supabase com Auth e PostgreSQL.
+- Supabase CLI para publicar Edge Functions e migrações.
+
+### Front-end
+
+```bash
+npm install
+cp .env.example .env.local
+# Edite .env.local com os valores públicos do seu projeto Supabase.
+npm run dev
+```
+
+Abra o endereço local indicado pelo Vite. Para gerar a versão estática, use `npm run build`; os arquivos são criados em `dist/`.
+
+## Configuração do Supabase
+
+1. Preencha `VITE_SUPABASE_URL` e `VITE_SUPABASE_ANON_KEY` em `.env.local`. Use a chave anon/publishable; nunca coloque `service_role` em variáveis `VITE_`.
+2. Para um projeto vazio, execute [`supabase/schema.sql`](supabase/schema.sql) pelo SQL Editor. Se já executou a versão anterior do schema, execute a migração [`supabase/migrations/202611280001_pendencias_laboratorio.sql`](supabase/migrations/202611280001_pendencias_laboratorio.sql) uma única vez.
+3. Crie a primeira conta da secretaria em **Supabase → Authentication → Users**. Depois associe o mesmo UUID ao perfil. No SQL Editor, substitua o e-mail:
+
+   ```sql
+   insert into public.perfis (id, nome, email, papel)
+   select id, 'Secretaria', email, 'secretaria'::public.papel_usuario
+   from auth.users
+   where email = 'secretaria@universidade.edu';
+   ```
+
+4. Entre como secretaria, cadastre ao menos um curso e as disciplinas; depois monte o currículo e abra o período. Contas de alunos e professores são criadas pela tela da secretaria; ela define a senha inicial.
+5. Publique as funções administrativas e de cobrança:
+
+   ```bash
+   supabase login
+   supabase link --project-ref SEU_PROJECT_REF
+   supabase functions deploy gerenciar-usuarios
+   supabase functions deploy processar-cobrancas
+   supabase secrets set COBRANCAS_ENDPOINT=https://sistema-da-universidade/eventos COBRANCAS_TOKEN=SEU_TOKEN CRON_SECRET=UM_SEGREDO_LONGO
+   ```
+
+6. Ative as extensões `pg_cron` e `pg_net` no Supabase. Guarde a URL do projeto e `CRON_SECRET` no Vault e agende a chamada abaixo; não grave o segredo diretamente no histórico SQL:
+
+   ```sql
+   select vault.create_secret('https://SEU_PROJECT_REF.supabase.co', 'matriculas_project_url');
+   select vault.create_secret('SEU_CRON_SECRET', 'matriculas_worker_secret');
+
+   select cron.schedule(
+     'processar-outbox-cobrancas',
+     '* * * * *',
+     $$
+     select net.http_post(
+       url := (select decrypted_secret from vault.decrypted_secrets where name='matriculas_project_url') || '/functions/v1/processar-cobrancas',
+       headers := jsonb_build_object(
+         'Content-Type','application/json',
+         'Authorization','Bearer ' || (select decrypted_secret from vault.decrypted_secrets where name='matriculas_worker_secret')
+       ),
+       body := '{}'::jsonb
+     );
+     $$
+   );
+   ```
+
+   A função processa até 20 eventos por chamada. Ela usa chave de idempotência, registra sucesso ou falha e permite tentar novamente os eventos com erro na tela da secretaria.
+
+## Integração com cobranças
+
+O endpoint externo deve aceitar `POST` JSON e autenticação Bearer. Cada corpo contém `evento` (`matricula` ou `cancelamento`), IDs, e-mail do aluno, disciplina, créditos, semestre e tipo de opção. O header `Idempotency-Key` contém o ID do evento da outbox. Configure o endpoint e token apenas como secrets da Edge Function. Sem esses valores e sem agendamento do worker, eventos ficam registrados na outbox e não chegam ao sistema financeiro.
+
+## Deploy
+
+O front-end pode ser publicado em Vercel, Netlify ou hospedagem estática: configure `VITE_SUPABASE_URL` e `VITE_SUPABASE_ANON_KEY` no ambiente de build, execute `npm run build` e publique `dist/`. As Edge Functions e secrets continuam no Supabase. Ainda não há uma implantação pública deste protótipo.
+
+## Estrutura de pastas
+
+```text
+paginas/                       Páginas por perfil
+codigo/css/                    Estilos compartilhados
+codigo/js/modelos/             Entidades do domínio
+codigo/js/servicos/            Auth, matrículas e manutenção
+codigo/js/paginas/             Eventos e renderização das páginas
+codigo/js/configuracao/        Cliente Supabase
+supabase/schema.sql            Banco para projeto novo
+supabase/migrations/           Atualização de banco existente
+supabase/functions/            Funções administrativas e outbox
+diagramas/                     Casos de uso, classes e arquitetura
+```
+
+## Demonstração e validação
+
+Não há demo hospedada ou capturas de tela no momento. Para demonstrar localmente, configure o Supabase, cadastre dados de exemplo pela secretaria e percorra estes cenários:
+
+1. Login inválido é recusado e cada perfil é direcionado à sua área.
+2. Secretaria cria curso, disciplinas, usuários, currículo e período.
+3. Aluno vê apenas as disciplinas do próprio currículo, seleciona 4 obrigatórias + 2 optativas e confirma; tentativas com quantidade incorreta são recusadas.
+4. Matrícula não aceita uma 61ª inscrição, e cancelamento só funciona durante o período aberto.
+5. Professor consulta alunos ativos apenas nas disciplinas atribuídas.
+6. Ao encerrar o semestre, disciplinas com menos de três inscrições ativas são canceladas.
+7. Worker envia matrícula/cancelamento à API configurada e falhas aparecem para reprocessamento.
+
+Ainda não há suíte automatizada. O teste integrado dessas operações requer as credenciais e a configuração do projeto Supabase da equipe.
+
+## Documentação utilizada
+
+- [Enunciado do Laboratório 03](https://github.com/joaopauloaramuni/desenvolvimento-de-interfaces-web/tree/main/PROJETOS)
+- [Template de README indicado pelo docente](https://github.com/joaopauloaramuni/desenvolvimento-de-interfaces-web/blob/main/TEMPLATES/template_README.md)
+- [HTML](https://developer.mozilla.org/docs/Web/HTML), [CSS](https://developer.mozilla.org/docs/Web/CSS) e [JavaScript](https://developer.mozilla.org/docs/Web/JavaScript)
+- [Bootstrap 5](https://getbootstrap.com/docs/5.3/)
+- [Supabase Auth](https://supabase.com/docs/guides/auth)
+- [Supabase JavaScript](https://supabase.com/docs/reference/javascript/introduction)
+- [Supabase Auth Admin API](https://supabase.com/docs/reference/javascript/admin-api)
+- [Supabase Edge Functions](https://supabase.com/docs/guides/functions)
+- [Segredos disponíveis nas Edge Functions](https://supabase.com/docs/guides/functions/secrets)
+- [Agendamento de Edge Functions](https://supabase.com/docs/guides/functions/schedule-functions)
+
+## Autores, contribuição e licença
 
 - Gustavo Norberto Medeiros de Souza
+
+Para contribuir, abra uma issue ou pull request no repositório. Este projeto acadêmico não especifica uma licença de redistribuição; consulte o autor antes de reutilizar o código fora da disciplina.

@@ -27,8 +27,11 @@ classDiagram
     +codigo String
     +nome String
     +creditos Integer
+    +professorId UUID
     +semestre String
     +status String
+    +inscritos Integer
+    +obrigatoria Boolean
   }
   class PeriodoMatricula {
     +id UUID
@@ -47,6 +50,11 @@ classDiagram
     +situacao Situacao
     +criadaEm DateTime
   }
+  class ConfirmacaoMatricula {
+    +alunoId UUID
+    +semestre String
+    +confirmadaEm DateTime
+  }
   class ItemCurriculo {
     +curriculoId UUID
     +disciplinaId UUID
@@ -55,8 +63,10 @@ classDiagram
   class EventoCobranca {
     +id Integer
     +matriculaId UUID
+    +tipoEvento String
     +payload JSON
     +status String
+    +tentativas Integer
   }
   Usuario <|-- Aluno
   Usuario <|-- Professor
@@ -67,5 +77,6 @@ classDiagram
   ItemCurriculo "*" --> "1" Disciplina
   Professor "1" --> "*" Disciplina : ministra
   Aluno "1" --> "*" Matricula
+  Aluno "1" --> "*" ConfirmacaoMatricula
   Disciplina "1" --> "0..60" Matricula
-  Matricula "1" --> "0..1" EventoCobranca : gera
+  Matricula "1" --> "*" EventoCobranca : gera eventos de matrícula e cancelamento

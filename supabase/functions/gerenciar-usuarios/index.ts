@@ -10,11 +10,16 @@ const json = (body: unknown, status = 200) => new Response(JSON.stringify(body),
 Deno.serve(async (request) => {
   if (request.method === 'OPTIONS') return new Response('ok', { headers: cors });
   if (request.method !== 'POST') return json({ error: 'Método não permitido.' }, 405);
-  const url = Deno.env.get('SUPABASE_URL')!, anon = Deno.env.get('SUPABASE_ANON_KEY')!, serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
+  const url = Deno.env.get('SUPABASE_URL');
+  const publishableKeys = JSON.parse(Deno.env.get('SUPABASE_PUBLISHABLE_KEYS') ?? '{}');
+  const secretKeys = JSON.parse(Deno.env.get('SUPABASE_SECRET_KEYS') ?? '{}');
+  const anon = publishableKeys.default ?? Deno.env.get('SUPABASE_ANON_KEY');
+  const serviceKey = secretKeys.default ?? Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
+  if (!url || !anon || !serviceKey) return json({ error: 'As chaves do Supabase não estão disponíveis nesta Edge Function.' }, 500);
   const authHeader = request.headers.get('Authorization');
   if (!authHeader) return json({ error: 'Sessão ausente.' }, 401);
-  const caller = createClient(url, anon, { global: { headers: { Authorization: authHeader } } });
-  const admin = createClient(url, serviceKey);
+  const caller = createClient(url, anon, { auth: { autoRefreshToken: false, persistSession: false }, global: { headers: { Authorization: authHeader } } });
+  const admin = createClient(url, serviceKey, { auth: { autoRefreshToken: false, persistSession: false } });
   const { data: { user }, error: authError } = await caller.auth.getUser();
   if (authError || !user) return json({ error: 'Sessão inválida.' }, 401);
   const { data: profile } = await admin.from('perfis').select('papel').eq('id', user.id).single();

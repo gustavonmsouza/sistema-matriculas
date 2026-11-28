@@ -30,6 +30,10 @@ alter table public.confirmacoes_matricula enable row level security;
 drop policy if exists "read own confirmations" on public.confirmacoes_matricula;
 create policy "read own confirmations" on public.confirmacoes_matricula for select to authenticated using (aluno_id=auth.uid() or public.papel_atual()='secretaria');
 create unique index if not exists uma_matricula_ativa_por_aluno_disciplina on public.matriculas(aluno_id,disciplina_id,semestre) where status='ativa';
+with periodos_repetidos as (
+ select id,row_number() over(order by inicio desc,id desc) as posicao from public.periodos_matricula where ativo
+)
+update public.periodos_matricula p set ativo=false from periodos_repetidos r where p.id=r.id and r.posicao>1;
 create unique index if not exists um_periodo_ativo on public.periodos_matricula(ativo) where ativo;
 
 create or replace function public.solicitar_matricula(p_disciplina_id uuid,p_tipo_opcao public.tipo_opcao,p_semestre text)

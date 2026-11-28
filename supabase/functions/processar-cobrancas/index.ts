@@ -6,7 +6,11 @@ Deno.serve(async (request) => {
   if (!secret || request.headers.get('Authorization') !== `Bearer ${secret}`) return Response.json({ error: 'Não autorizado.' }, { status: 401 });
   const endpoint = Deno.env.get('COBRANCAS_ENDPOINT'), token = Deno.env.get('COBRANCAS_TOKEN');
   if (!endpoint || !token) return Response.json({ error: 'Configure COBRANCAS_ENDPOINT e COBRANCAS_TOKEN.' }, { status: 503 });
-  const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
+  const url = Deno.env.get('SUPABASE_URL');
+  const secretKeys = JSON.parse(Deno.env.get('SUPABASE_SECRET_KEYS') ?? '{}');
+  const serviceKey = secretKeys.default ?? Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
+  if (!url || !serviceKey) return Response.json({ error: 'A chave secreta do Supabase não está disponível.' }, { status: 500 });
+  const db = createClient(url, serviceKey, { auth: { autoRefreshToken: false, persistSession: false } });
   const { data: events, error } = await db.rpc('reivindicar_eventos_cobranca', { p_limite: 20 });
   if (error) return Response.json({ error: error.message }, { status: 500 });
   let sent = 0, failed = 0;

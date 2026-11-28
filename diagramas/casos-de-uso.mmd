@@ -3,10 +3,13 @@ flowchart LR
   Aluno --- ConsultarDisciplinas((Consultar disciplinas))
   Aluno --- SolicitarMatricula((Solicitar matrícula))
   Aluno --- CancelarMatricula((Cancelar matrícula))
+  Aluno --- ConfirmarMatricula((Confirmar 4 obrigatórias + 2 optativas))
   Professor[Professor] --- Autenticar
   Professor --- ConsultarAlunos((Consultar alunos por disciplina))
   Secretaria[Secretaria] --- Autenticar
   Secretaria --- ManterCurriculo((Manter currículo e cadastros))
+  Secretaria --- GerenciarContas((Criar, editar e remover alunos e professores))
   Secretaria --- EncerrarPeriodo((Encerrar período))
   Secretaria --- ManterPeriodo((Abrir período de matrícula))
-  SolicitarMatricula -. registra evento na outbox .-> Cobranca((Notificar cobranças))
+  SolicitarMatricula -. registra evento na outbox .-> Cobranca((Notificar cobrança))
+  CancelarMatricula -. registra evento na outbox .-> Cobranca

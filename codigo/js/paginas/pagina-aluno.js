@@ -1,6 +1,7 @@
 import { ServicoMatricula } from '../servicos/ServicoMatricula.js';
 import { ServicoAutenticacao } from '../servicos/ServicoAutenticacao.js';
 import { exigirSupabase } from '../configuracao/cliente-supabase.js';
+import { ConfirmacaoMatricula } from '../modelos/confirmacao-matricula.js';
 
 const servico=new ServicoMatricula(), auth=new ServicoAutenticacao();
 const lista=document.querySelector('#disciplinas-lista'), status=document.querySelector('#status-aluno'), confirmar=document.querySelector('#confirmar-matricula');
@@ -16,10 +17,11 @@ async function carregar(){
   const db=exigirSupabase();
   const [disciplinas,matriculas,confirmacao]=await Promise.all([
    servico.listarDisciplinasDisponiveis(perfil.id,periodo.semestre),servico.listarMinhasMatriculas(periodo.semestre),
-   db.from('confirmacoes_matricula').select('semestre').eq('aluno_id',perfil.id).eq('semestre',periodo.semestre).maybeSingle()
+   db.from('confirmacoes_matricula').select('aluno_id,semestre,confirmada_em').eq('aluno_id',perfil.id).eq('semestre',periodo.semestre).maybeSingle()
   ]);
   if(confirmacao.error)throw confirmacao.error;
-  const confirmada=Boolean(confirmacao.data), obrigatorias=matriculas.filter(m=>m.tipo_opcao==='obrigatoria').length, alternativas=matriculas.filter(m=>m.tipo_opcao==='alternativa').length;
+  const confirmacaoModelo=confirmacao.data?new ConfirmacaoMatricula({alunoId:confirmacao.data.aluno_id,semestre:confirmacao.data.semestre,confirmadaEm:confirmacao.data.confirmada_em}):null;
+  const confirmada=Boolean(confirmacaoModelo), obrigatorias=matriculas.filter(m=>m.tipo_opcao==='obrigatoria').length, alternativas=matriculas.filter(m=>m.tipo_opcao==='alternativa').length;
   document.querySelector('#progresso-matricula').textContent=`Obrigatórias: ${obrigatorias}/4 · Alternativas: ${alternativas}/2${confirmada?' · confirmada':''}`;
   confirmar.disabled=!aberto||confirmada||obrigatorias!==4||alternativas!==2;
   confirmar.hidden=confirmada;
