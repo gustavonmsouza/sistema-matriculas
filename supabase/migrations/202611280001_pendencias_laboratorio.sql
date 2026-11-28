@@ -97,7 +97,6 @@ begin
  delete from public.itens_curriculo where curriculo_id=v_id;
  for v_item in select * from jsonb_array_elements(p_disciplinas) loop
   if not exists(select 1 from public.disciplinas where id=(v_item->>'id')::uuid and semestre=p_semestre) then raise exception 'Todas as disciplinas devem pertencer ao semestre do currículo'; end if;
-  if not exists(select 1 from public.disciplinas where id=(v_item->>'id')::uuid and semestre=p_semestre) then raise exception 'Todas as disciplinas devem pertencer ao semestre do currículo'; end if;
   insert into public.itens_curriculo(curriculo_id,disciplina_id,obrigatoria) values(v_id,(v_item->>'id')::uuid,coalesce((v_item->>'obrigatoria')::boolean,true));
  end loop;
  return v_id;
