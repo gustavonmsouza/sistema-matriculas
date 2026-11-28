@@ -1,6 +1,5 @@
 export class Matricula {
-  constructor({ aluno, disciplina, tipoDeOpcao, semestre, situacao }) {
-    this.aluno = aluno; this.disciplina = disciplina; this.tipoDeOpcao = tipoDeOpcao;
-    this.semestre = semestre; this.situacao = situacao;
+  constructor({ id, alunoId, disciplinaId, tipoOpcao, semestre, situacao = 'ativa', criadaEm = new Date() }) {
+    Object.assign(this, { id, alunoId, disciplinaId, tipoOpcao, semestre, situacao, criadaEm });
   }
 }
