@@ -1,3 +1,5 @@
+begin;
+
 -- Execute no SQL Editor do Supabase. Crie usuários em Authentication e complete perfis.
 create type public.papel_usuario as enum ('aluno','professor','secretaria');
 create type public.status_matricula as enum ('ativa','cancelada');
@@ -79,7 +81,7 @@ create function public.solicitar_matricula(p_disciplina_id uuid,p_tipo_opcao pub
 returns uuid language plpgsql security definer set search_path=public as $$
 declare v_id uuid; v_periodo public.periodos_matricula%rowtype; v_qtd integer; v_total integer;
 begin
- if public.papel_atual() <> 'aluno' then raise exception 'Apenas alunos podem se matricular'; end if;
+ if public.papel_atual() is distinct from 'aluno' then raise exception 'Apenas alunos podem se matricular'; end if;
  perform pg_advisory_xact_lock(hashtextextended(auth.uid()::text, 0));
  select * into v_periodo from public.periodos_matricula where semestre=p_semestre and ativo and now() between inicio and fim;
  if not found then raise exception 'Período de matrícula fechado'; end if;
@@ -118,7 +120,7 @@ $$;
 create function public.confirmar_matricula(p_semestre text) returns void language plpgsql security definer set search_path=public as $$
 declare v_obrigatorias integer; v_alternativas integer;
 begin
- if public.papel_atual()<>'aluno' then raise exception 'Apenas alunos podem confirmar'; end if;
+ if public.papel_atual() is distinct from 'aluno' then raise exception 'Apenas alunos podem confirmar'; end if;
  if not exists(select 1 from public.periodos_matricula where semestre=p_semestre and ativo and now() between inicio and fim) then raise exception 'Período de matrícula fechado'; end if;
  perform pg_advisory_xact_lock(hashtextextended(auth.uid()::text, 0));
  select count(*) filter(where tipo_opcao='obrigatoria'), count(*) filter(where tipo_opcao='alternativa') into v_obrigatorias,v_alternativas
@@ -128,7 +130,7 @@ begin
 end $$;
 create function public.cancelar_matricula(p_matricula_id uuid) returns void language plpgsql security definer set search_path=public as $$
 begin
- if public.papel_atual()<>'aluno' then raise exception 'Apenas alunos podem cancelar'; end if;
+ if public.papel_atual() is distinct from 'aluno' then raise exception 'Apenas alunos podem cancelar'; end if;
  if not exists(select 1 from public.matriculas m join public.periodos_matricula p on p.semestre=m.semestre where m.id=p_matricula_id and m.aluno_id=auth.uid() and m.status='ativa' and p.ativo and now() between p.inicio and p.fim) then raise exception 'Matrícula não encontrada ou período fechado'; end if;
  update public.matriculas set status='cancelada' where id=p_matricula_id;
  delete from public.confirmacoes_matricula where aluno_id=auth.uid() and semestre=(select semestre from public.matriculas where id=p_matricula_id);
@@ -148,7 +150,7 @@ end $$;
 create function public.salvar_curriculo(p_curriculo_id uuid,p_curso_id uuid,p_semestre text,p_disciplinas jsonb) returns uuid language plpgsql security definer set search_path=public as $$
 declare v_id uuid; v_item jsonb;
 begin
- if public.papel_atual()<>'secretaria' then raise exception 'Acesso restrito à secretaria'; end if;
+ if public.papel_atual() is distinct from 'secretaria' then raise exception 'Acesso restrito à secretaria'; end if;
  if p_curriculo_id is null then
   insert into public.curriculos(curso_id,semestre) values(p_curso_id,p_semestre) on conflict(curso_id,semestre) do update set semestre=excluded.semestre returning id into v_id;
  else
@@ -164,7 +166,7 @@ begin
 end $$;
 create function public.encerrar_semestre(p_semestre text) returns void language plpgsql security definer set search_path=public as $$
 begin
- if public.papel_atual()<>'secretaria' then raise exception 'Acesso restrito à secretaria'; end if;
+ if public.papel_atual() is distinct from 'secretaria' then raise exception 'Acesso restrito à secretaria'; end if;
  update public.periodos_matricula set ativo=false where semestre=p_semestre;
  update public.disciplinas d set status='cancelada' where d.semestre=p_semestre and (select count(*) from public.matriculas m where m.disciplina_id=d.id and m.status='ativa') < 3;
  insert into public.outbox_cobrancas(matricula_id,tipo_evento,payload)
@@ -179,7 +181,7 @@ end $$;
 create function public.abrir_periodo(p_semestre text,p_inicio timestamptz,p_fim timestamptz) returns uuid language plpgsql security definer set search_path=public as $$
 declare v_id uuid;
 begin
- if public.papel_atual()<>'secretaria' then raise exception 'Acesso restrito à secretaria'; end if;
+ if public.papel_atual() is distinct from 'secretaria' then raise exception 'Acesso restrito à secretaria'; end if;
  if p_fim<=p_inicio then raise exception 'A data final deve ser posterior à inicial'; end if;
  update public.periodos_matricula set ativo=false where ativo;
  insert into public.periodos_matricula(semestre,inicio,fim,ativo) values(p_semestre,p_inicio,p_fim,true)
@@ -190,7 +192,7 @@ create function public.reivindicar_eventos_cobranca(p_limite integer default 20)
 returns table(id bigint,matricula_id uuid,payload jsonb)
 language plpgsql security definer set search_path=public as $$
 begin
- if auth.role()<>'service_role' then raise exception 'Acesso restrito ao serviço'; end if;
+ if auth.role() is distinct from 'service_role' then raise exception 'Acesso restrito ao serviço'; end if;
  return query
  with pendentes as (
   select o.id from public.outbox_cobrancas o where o.status='pendente' or (o.status='processando' and o.reivindicado_em<now()-interval '5 minutes') order by o.id
@@ -202,12 +204,18 @@ begin
 end $$;
 create function public.reprocessar_evento_cobranca(p_id bigint) returns void language plpgsql security definer set search_path=public as $$
 begin
- if public.papel_atual()<>'secretaria' then raise exception 'Acesso restrito à secretaria'; end if;
+ if public.papel_atual() is distinct from 'secretaria' then raise exception 'Acesso restrito à secretaria'; end if;
  update public.outbox_cobrancas set status='pendente',erro=null where id=p_id and status='erro';
  if not found then raise exception 'Evento com erro não encontrado'; end if;
 end $$;
-revoke all on function public.solicitar_matricula(uuid,public.tipo_opcao,text) from public;
-grant execute on function public.solicitar_matricula(uuid,public.tipo_opcao,text) to authenticated;
-grant execute on function public.cancelar_matricula(uuid), public.notificar_cobrancas(uuid), public.salvar_curriculo(uuid,uuid,text,jsonb), public.encerrar_semestre(text), public.abrir_periodo(text,timestamptz,timestamptz), public.confirmar_matricula(text), public.reprocessar_evento_cobranca(bigint) to authenticated;
-grant execute on function public.disciplinas_disponiveis(text) to authenticated;
+revoke all on table public.cursos, public.perfis, public.periodos_matricula, public.disciplinas,
+ public.curriculos, public.itens_curriculo, public.matriculas, public.outbox_cobrancas,
+ public.confirmacoes_matricula from public, anon, authenticated;
+grant select on table public.cursos, public.perfis, public.periodos_matricula, public.disciplinas,
+ public.curriculos, public.itens_curriculo, public.matriculas, public.outbox_cobrancas,
+ public.confirmacoes_matricula to authenticated;
+revoke all on function public.papel_atual() from public, anon, authenticated, service_role;
+revoke all on function public.solicitar_matricula(uuid,public.tipo_opcao,text), public.disciplinas_disponiveis(text), public.confirmar_matricula(text), public.cancelar_matricula(uuid), public.notificar_cobrancas(uuid), public.salvar_curriculo(uuid,uuid,text,jsonb), public.encerrar_semestre(text), public.abrir_periodo(text,timestamptz,timestamptz), public.reivindicar_eventos_cobranca(integer), public.reprocessar_evento_cobranca(bigint) from public, anon, authenticated, service_role;
+grant execute on function public.papel_atual(), public.solicitar_matricula(uuid,public.tipo_opcao,text), public.disciplinas_disponiveis(text), public.confirmar_matricula(text), public.cancelar_matricula(uuid), public.notificar_cobrancas(uuid), public.salvar_curriculo(uuid,uuid,text,jsonb), public.encerrar_semestre(text), public.abrir_periodo(text,timestamptz,timestamptz), public.reprocessar_evento_cobranca(bigint) to authenticated;
 grant execute on function public.reivindicar_eventos_cobranca(integer) to service_role;
+commit;
