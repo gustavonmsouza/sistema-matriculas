@@ -165,8 +165,12 @@ begin
  return v_id;
 end $$;
 create function public.encerrar_semestre(p_semestre text) returns void language plpgsql security definer set search_path=public as $$
+declare v_fim timestamptz;
 begin
  if public.papel_atual() is distinct from 'secretaria' then raise exception 'Acesso restrito à secretaria'; end if;
+ select fim into v_fim from public.periodos_matricula where semestre=p_semestre and ativo for update;
+ if not found then raise exception 'Não há período de matrícula aberto para este semestre'; end if;
+ if now()<v_fim then raise exception 'O período de matrícula ainda não terminou'; end if;
  update public.periodos_matricula set ativo=false where semestre=p_semestre;
  update public.disciplinas d set status='cancelada' where d.semestre=p_semestre and (select count(*) from public.matriculas m where m.disciplina_id=d.id and m.status='ativa') < 3;
  insert into public.outbox_cobrancas(matricula_id,tipo_evento,payload)
